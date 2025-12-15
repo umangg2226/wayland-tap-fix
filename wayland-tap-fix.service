@@ -1,11 +1,12 @@
 [Unit]
 Description=Wayland Tap-Drag Fixer (prevents accidental context menu clicks)
 Documentation=https://github.com/umang2226/wayland-tap-fix
-After=graphical-session.target
-Wants=graphical-session.target
+After=graphical.target
+Wants=graphical.target
 
 [Service]
 Type=simple
+ExecStartPre=/bin/sleep 10
 ExecStart=/opt/wayland-tap-fix/tap_drag_fixer.sh
 Restart=on-failure
 RestartSec=5
@@ -18,4 +19,4 @@ Group=root
 Environment="SUDO_USER=%u"
 
 [Install]
-WantedBy=graphical-session.target
+WantedBy=graphical.target

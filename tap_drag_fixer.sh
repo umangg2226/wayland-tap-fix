@@ -6,9 +6,9 @@
 # menu item clicks when opening context menus via two-finger tap on touchpad.
 #
 # How it works:
-# 1. Watches for two-finger tap release events using evtest
-# 2. Immediately toggles touchpad off/on via dconf
-# 3. This breaks libinput's tap-to-drag state machine
+# 1. Watches for two-finger tap DOWN events using evtest
+# 2. Immediately disables tap-and-drag via dconf
+# 3. After 250ms, re-enables tap-and-drag
 #
 # Usage: sudo ./tap_drag_fixer.sh [/dev/input/eventX]
 #
@@ -76,12 +76,13 @@ validate_device() {
     fi
 }
 
-# Toggle touchpad to break tap-to-drag state
+# Disable tap-and-drag for 250ms, then re-enable
 break_tap_drag() {
     sudo -u "$REAL_USER" DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" \
-        bash -c 'dconf write /org/gnome/desktop/peripherals/touchpad/send-events "'"'"'disabled'"'"'" && \
-                 dconf write /org/gnome/desktop/peripherals/touchpad/send-events "'"'"'enabled'"'"'"' &
-    log "Touchpad toggled"
+        bash -c 'dconf write /org/gnome/desktop/peripherals/touchpad/tap-and-drag "false" && \
+                 sleep 0.25 && \
+                 dconf write /org/gnome/desktop/peripherals/touchpad/tap-and-drag "true"' &
+
 }
 
 # Cleanup on exit
@@ -122,10 +123,8 @@ main() {
     
     # Main event loop
     evtest "$DEVICE" 2>/dev/null | while read -r line; do
-        # Detect two-finger tap release
-        if echo "$line" | grep -q "BTN_TOOL_DOUBLETAP.*value 0"; then
-            log ">>> Two-finger tap released <<<"
-            sleep "$DELAY_BEFORE_TOGGLE"
+        # Detect two-finger touch DOWN (not release!)
+        if echo "$line" | grep -q "BTN_TOOL_DOUBLETAP.*value 1"; then
             break_tap_drag
         fi
     done

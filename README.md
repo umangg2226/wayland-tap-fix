@@ -11,7 +11,7 @@ When you two-finger tap on a touchpad to open a context menu:
 
 ## The Solution
 
-This script watches for two-finger taps and immediately toggles the touchpad off/on via dconf, which breaks libinput's tap-to-drag state machine. The result: you can safely lift your finger after opening a context menu.
+This script watches for two-finger taps and immediately toggles the **tap-and-drag** setting off/on via dconf, which breaks libinput's tap-to-drag state machine. The result: you can safely lift your finger after opening a context menu without accidentally clicking a menu item.
 
 ## Requirements
 
@@ -39,17 +39,58 @@ sudo ./tap_drag_fixer.sh /dev/input/event12
 
 ## Installation (as systemd service)
 
-```bash
-# Run the install script
-sudo ./install.sh
+### Step 1: Install Prerequisites
 
-# Enable and start the service
+```bash
+# For Arch/Manjaro:
+sudo pacman -S evtest
+
+# For Ubuntu/Debian:
+sudo apt install evtest
+
+# For Fedora:
+sudo dnf install evtest
+```
+
+### Step 2: Clone the Repository
+
+```bash
+git clone https://github.com/umang2226/wayland-tap-fix.git
+cd wayland-tap-fix
+```
+
+### Step 3: Test Manually (Recommended)
+
+Before installing as a service, verify it works:
+
+```bash
+sudo ./tap_drag_fixer.sh
+```
+
+Try a two-finger tap to open a context menu. If it works, press `Ctrl+C` to stop.
+
+### Step 4: Run the Install Script
+
+```bash
+sudo ./install.sh
+```
+
+This copies files to `/opt/wayland-tap-fix/` and creates the systemd service.
+
+### Step 5: Enable on Boot & Start
+
+```bash
+# Enable to start automatically on boot
 sudo systemctl enable wayland-tap-fix
+
+# Start the service now
 sudo systemctl start wayland-tap-fix
 
-# Check status
+# Verify it's running
 sudo systemctl status wayland-tap-fix
 ```
+
+You should see `Active: active (running)` in the output.
 
 ## Finding Your Touchpad Device
 
@@ -87,19 +128,15 @@ Increase the delay if context menus aren't opening; decrease if accidental click
 │                                                              │
 │  1. User does two-finger tap on touchpad                    │
 │                    ↓                                         │
-│  2. evtest sees: BTN_TOOL_DOUBLETAP value=1                 │
+│  2. evtest sees: BTN_TOOL_DOUBLETAP value=1  ← We trigger   │
 │                    ↓                                         │
-│  3. User lifts fingers                                       │
+│  3. Script disables tap-and-drag via dconf                  │
 │                    ↓                                         │
-│  4. evtest sees: BTN_TOOL_DOUBLETAP value=0  ← We trigger   │
+│  4. libinput sends right-click → Context menu opens         │
 │                    ↓                                         │
-│  5. libinput sends right-click → Context menu opens         │
+│  5. After 250ms, script re-enables tap-and-drag             │
 │                    ↓                                         │
-│  6. Script toggles touchpad OFF/ON via dconf                │
-│                    ↓                                         │
-│  7. Tap-to-drag state machine is BROKEN                     │
-│                    ↓                                         │
-│  8. User can safely lift finger without accidental click!   │
+│  6. User can safely lift finger without accidental click!   │
 │                                                              │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -122,7 +159,31 @@ sudo systemctl daemon-reload
 
 ## Troubleshooting
 
-### Service not starting
+### Service not starting after reboot
+
+If the service shows `inactive (dead)` after reboot, check your service file is using the correct target:
+
+```bash
+# Check the current configuration
+cat /etc/systemd/system/wayland-tap-fix.service | grep -E "After|WantedBy"
+```
+
+It should show:
+```
+After=graphical.target
+WantedBy=graphical.target
+```
+
+**Not** `graphical-session.target` or `multi-user.target`. If incorrect, reinstall:
+
+```bash
+sudo ./install.sh
+sudo systemctl daemon-reload
+sudo systemctl reenable wayland-tap-fix
+sudo systemctl start wayland-tap-fix
+```
+
+### Service not starting (general)
 ```bash
 # Check logs
 journalctl -u wayland-tap-fix -f
@@ -167,4 +228,4 @@ MIT License - Do whatever you want with it!
 
 ## Credits
 
-Developed with the help of Claude (Anthropic) during a late-night debugging session. 🌙
+Developed with the help of Claude (Anthropic) and Gemini (Google) during late-night debugging sessions. 🌙
